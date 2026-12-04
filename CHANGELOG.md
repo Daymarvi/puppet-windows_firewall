@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 **Features**
 
 - Run PowerShell bridge with `-NoProfile -NonInteractive`
+- Cache the rules query within a run: `show` was executed once for `resources { purge => true }` generation and again for prefetch (and for `windows_firewall_group`)
 
 ## Release 1.7.0 (2025-01-02)
 

@@ -65,6 +65,14 @@ function Convert-IpAddressToMaskLength([string] $Address)
     }   
 }
 
+# Index filters by InstanceID: one hashtable lookup per rule instead of looping over every filter
+function ConvertTo-InstanceIdIndex($Filters)
+{
+    $index = @{}
+    ForEach ($filter in $Filters) { $index[$filter.InstanceID] = $filter }
+    return $index
+}
+
 # Lookup select firewall rules using powershell.
 function Show {
     $rules = New-Object System.Collections.ArrayList
@@ -72,23 +80,23 @@ function Show {
     # Firewall rules query (InstanceID is the unique key)
     $firewallRules = Get-NetFirewallRule | Select-Object InstanceID, Name, DisplayName, Description, Enabled, Action, Direction, EdgeTraversalPolicy, Profile, DisplayGroup
     # Querying Firewall rules filter in one query (Parsing for each rule is cpu/time consuming)
-    $af_rules = Get-NetFirewallAddressFilter | Where-Object {$_.CreationClassName -like 'MSFT|FW|FirewallRule|*'} | Select-Object InstanceID, LocalAddress, RemoteAddress
-    $appf_rules = Get-NetFirewallApplicationFilter | Where-Object {$_.CreationClassName -like 'MSFT|FW|FirewallRule|*'} | Select-Object InstanceID, Program
-    $pf_rules = Get-NetFirewallPortFilter | Where-Object {$_.CreationClassName -like 'MSFT|FW|FirewallRule|*'} | Select-Object InstanceID, LocalPort, RemotePort, Protocol, IcmpType
-    $if_rules = Get-NetFirewallInterfaceTypeFilter | Where-Object {$_.CreationClassName -like 'MSFT|FW|FirewallRule|*'} | Select-Object InstanceID, InterfaceType
-    $sf_rules = Get-NetFirewallServiceFilter | Where-Object {$_.CreationClassName -like 'MSFT|FW|FirewallRule|*'} | Select-Object InstanceID, Service
-    $secf_rules = Get-NetFirewallSecurityFilter | Where-Object {$_.CreationClassName -like 'MSFT|FW|FirewallRule|*'} | Select-Object InstanceID, Authentication, Encryption, LocalUser, RemoteUser, RemoteMachine
+    $af_rules = ConvertTo-InstanceIdIndex (Get-NetFirewallAddressFilter | Where-Object {$_.CreationClassName -like 'MSFT|FW|FirewallRule|*'} | Select-Object InstanceID, LocalAddress, RemoteAddress)
+    $appf_rules = ConvertTo-InstanceIdIndex (Get-NetFirewallApplicationFilter | Where-Object {$_.CreationClassName -like 'MSFT|FW|FirewallRule|*'} | Select-Object InstanceID, Program)
+    $pf_rules = ConvertTo-InstanceIdIndex (Get-NetFirewallPortFilter | Where-Object {$_.CreationClassName -like 'MSFT|FW|FirewallRule|*'} | Select-Object InstanceID, LocalPort, RemotePort, Protocol, IcmpType)
+    $if_rules = ConvertTo-InstanceIdIndex (Get-NetFirewallInterfaceTypeFilter | Where-Object {$_.CreationClassName -like 'MSFT|FW|FirewallRule|*'} | Select-Object InstanceID, InterfaceType)
+    $sf_rules = ConvertTo-InstanceIdIndex (Get-NetFirewallServiceFilter | Where-Object {$_.CreationClassName -like 'MSFT|FW|FirewallRule|*'} | Select-Object InstanceID, Service)
+    $secf_rules = ConvertTo-InstanceIdIndex (Get-NetFirewallSecurityFilter | Where-Object {$_.CreationClassName -like 'MSFT|FW|FirewallRule|*'} | Select-Object InstanceID, Authentication, Encryption, LocalUser, RemoteUser, RemoteMachine)
 
     # Parse all firewall rules (Using foreach to improve performance)
     ForEach ($firewallRule in $firewallRules) {
         ## Parsing using foreach to improve performance
         $InstanceID=$firewallRule.InstanceID
-        ForEach ($af_rule in $af_rules) {if ($af_rule.InstanceID -eq $InstanceID) {$af=$af_rule}}
-        ForEach ($appf_rule in $appf_rules) {if ($appf_rule.InstanceID -eq $InstanceID) {$appf=$appf_rule}}
-        ForEach ($pf_rule in $pf_rules) {if ($pf_rule.InstanceID -eq $InstanceID) {$pf=$pf_rule}}
-        ForEach ($if_rule in $if_rules) {if ($if_rule.InstanceID -eq $InstanceID) {$if=$if_rule}}
-        ForEach ($sf_rule in $sf_rules) {if ($sf_rule.InstanceID -eq $InstanceID) {$sf=$sf_rule}}
-        ForEach ($secf_rule in $secf_rules) {if ($secf_rule.InstanceID -eq $InstanceID) {$secf=$secf_rule}}
+        $af = $af_rules[$InstanceID]
+        $appf = $appf_rules[$InstanceID]
+        $pf = $pf_rules[$InstanceID]
+        $if = $if_rules[$InstanceID]
+        $sf = $sf_rules[$InstanceID]
+        $secf = $secf_rules[$InstanceID]
 
         # Creating Rule Hash
         $rules.Add(@{

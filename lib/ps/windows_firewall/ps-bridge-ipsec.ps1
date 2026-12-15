@@ -56,6 +56,14 @@ function Convert-IpAddressToMaskLength([string] $Address)
     }   
 }
 
+# Index filters by InstanceID: one hashtable lookup per rule instead of looping over every filter
+function ConvertTo-InstanceIdIndex($Filters)
+{
+    $index = @{}
+    ForEach ($filter in $Filters) { $index[$filter.InstanceID] = $filter }
+    return $index
+}
+
 function show {
     $rules = New-Object System.Collections.ArrayList
 
@@ -64,18 +72,18 @@ function show {
     # Run Firewall rules filter queries only if Firewall IPSec Rules exists (Until both scripts are merged in one single PowerShell script to manage everything)
     if ($firewallRules) {
         # Querying Firewall rules filter in one query (Parsing for each rule is cpu/time consuming)
-        $af_rules = Get-NetFirewallAddressFilter | Where-Object {$_.CreationClassName -like 'MSFT|FW|ConSecRule|*'} | Select-Object InstanceID, LocalAddress, RemoteAddress
-        $pf_rules = Get-NetFirewallPortFilter | Where-Object {$_.CreationClassName -like 'MSFT|FW|ConSecRule|*'} | Select-Object InstanceID, LocalPort, RemotePort, Protocol
-        $if_rules = Get-NetFirewallInterfaceTypeFilter | Where-Object {$_.CreationClassName -like 'MSFT|FW|ConSecRule|*'} | Select-Object InstanceID, InterfaceType
+        $af_rules = ConvertTo-InstanceIdIndex (Get-NetFirewallAddressFilter | Where-Object {$_.CreationClassName -like 'MSFT|FW|ConSecRule|*'} | Select-Object InstanceID, LocalAddress, RemoteAddress)
+        $pf_rules = ConvertTo-InstanceIdIndex (Get-NetFirewallPortFilter | Where-Object {$_.CreationClassName -like 'MSFT|FW|ConSecRule|*'} | Select-Object InstanceID, LocalPort, RemotePort, Protocol)
+        $if_rules = ConvertTo-InstanceIdIndex (Get-NetFirewallInterfaceTypeFilter | Where-Object {$_.CreationClassName -like 'MSFT|FW|ConSecRule|*'} | Select-Object InstanceID, InterfaceType)
     }
 
     # Parse all firewall rules (Using foreach to improve performance)
     ForEach ($firewallRule in $firewallRules) {
         ## Parsing using foreach to improve performance
         $InstanceID=$firewallRule.InstanceID
-        ForEach ($af_rule in $af_rules) {if ($af_rule.InstanceID -eq $InstanceID) {$af=$af_rule}}
-        ForEach ($pf_rule in $pf_rules) {if ($pf_rule.InstanceID -eq $InstanceID) {$pf=$pf_rule}}
-        ForEach ($if_rule in $if_rules) {if ($if_rule.InstanceID -eq $InstanceID) {$if=$if_rule}}
+        $af = $af_rules[$InstanceID]
+        $pf = $pf_rules[$InstanceID]
+        $if = $if_rules[$InstanceID]
         
         # TO BE IMPLEMENTED
         #$Phase1AuthSet = (Get-NetIPsecPhase1AuthSet -AssociatedNetIPsecRule $_)[0]

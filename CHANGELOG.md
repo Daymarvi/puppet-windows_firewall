@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## Unreleased
+
+**Features**
+
+- Index rule filters by InstanceID in the PowerShell bridges `show` (one lookup per rule instead of looping over every filter)
+
 ## Release 1.7.0 (2025-01-02)
 
 [Full Changelog](https://github.com/webalexeu/puppet-windows_firewall/compare/v1.6.1...v1.7.0)

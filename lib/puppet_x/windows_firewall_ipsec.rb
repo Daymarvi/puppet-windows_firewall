@@ -1,5 +1,6 @@
 require 'puppet_x'
 require 'pp'
+require_relative 'windows_firewall_powershell'
 
 # This module manage Windows Firewall IPSec rules
 module PuppetX::WindowsFirewallIPSec
@@ -30,8 +31,7 @@ module PuppetX::WindowsFirewallIPSec
       raise("windows_firewall unable to find #{SCRIPT_FILE} in expected location")
     end
 
-    cmd = ['powershell.exe', '-ExecutionPolicy', 'Bypass', '-File', script]
-    cmd
+    PuppetX::WindowsFirewallPowershell.command(script)
   end
 
   def self.find_ps_bridge_in_modules
@@ -132,7 +132,7 @@ module PuppetX::WindowsFirewallIPSec
 
   def self.delete_rule(resource)
     Puppet.notice("(windows_firewall) deleting ipsec rule '#{resource[:display_name]}'")
-    out = Puppet::Util::Execution.execute(resolve_ps_bridge + ['delete', resource[:name]]).to_s
+    out = PuppetX::WindowsFirewallPowershell.execute(resolve_ps_bridge + ['delete', resource[:name]]).to_s
     Puppet.debug out
   end
 
@@ -155,7 +155,7 @@ module PuppetX::WindowsFirewallIPSec
     end
     Puppet.debug "Updating firewall ipsec rule with args: #{args}"
 
-    out = Puppet::Util::Execution.execute(resolve_ps_bridge + ['update'] + args)
+    out = PuppetX::WindowsFirewallPowershell.execute(resolve_ps_bridge + ['update'] + args)
     Puppet.debug out
   end
 
@@ -180,13 +180,13 @@ module PuppetX::WindowsFirewallIPSec
     end
     Puppet.debug "Creating firewall ipsec rule with args: #{args}"
 
-    out = Puppet::Util::Execution.execute(resolve_ps_bridge + ['create'] + args)
+    out = PuppetX::WindowsFirewallPowershell.execute(resolve_ps_bridge + ['create'] + args)
     Puppet.debug out
   end
 
   def self.rules
     Puppet.debug('query all ipsec rules')
-    rules = JSON.parse Puppet::Util::Execution.execute(resolve_ps_bridge + ['show']).to_s
+    rules = JSON.parse PuppetX::WindowsFirewallPowershell.execute(resolve_ps_bridge + ['show']).to_s
 
     # Rules is an array of hash as-parsed and hash keys need converted to
     # lowercase ruby labels

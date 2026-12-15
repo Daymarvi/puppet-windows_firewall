@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 - Run PowerShell bridge with `-NoProfile -NonInteractive`
 - Cache the rules query within a run: `show` was executed once for `resources { purge => true }` generation and again for prefetch (and for `windows_firewall_group`)
+- Run all PowerShell bridge calls of a run in one persistent PowerShell process when puppetlabs/pwshlib (ruby-pwsh) is available, instead of spawning powershell.exe for each rule change
 
 ## Release 1.7.0 (2025-01-02)
 

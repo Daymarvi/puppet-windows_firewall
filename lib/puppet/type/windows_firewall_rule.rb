@@ -255,7 +255,9 @@ Puppet::Type.newtype(:windows_firewall_rule) do
   end
 
   newproperty(:override_block_rules) do
-    desc 'Whether the rule is allowed to override block rules'
+    desc 'Whether matching traffic is allowed to override block rules (`true` or `false`). ' \
+         'Windows only accepts `true` for inbound `allow` rules requiring authentication or encryption ' \
+         'with a `remote_machine` list'
     newvalues(:true, :false)
     defaultto :false
   end

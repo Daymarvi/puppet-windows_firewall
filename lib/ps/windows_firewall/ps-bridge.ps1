@@ -78,7 +78,7 @@ function Show {
     $pf_rules = Get-NetFirewallPortFilter | Where-Object {$_.CreationClassName -like 'MSFT|FW|FirewallRule|*'} | Select-Object InstanceID, LocalPort, RemotePort, Protocol, IcmpType
     $if_rules = Get-NetFirewallInterfaceTypeFilter | Where-Object {$_.CreationClassName -like 'MSFT|FW|FirewallRule|*'} | Select-Object InstanceID, InterfaceType
     $sf_rules = Get-NetFirewallServiceFilter | Where-Object {$_.CreationClassName -like 'MSFT|FW|FirewallRule|*'} | Select-Object InstanceID, Service
-    $secf_rules = Get-NetFirewallSecurityFilter | Where-Object {$_.CreationClassName -like 'MSFT|FW|FirewallRule|*'} | Select-Object InstanceID, Authentication, Encryption, LocalUser, RemoteUser, RemoteMachine
+    $secf_rules = Get-NetFirewallSecurityFilter | Where-Object {$_.CreationClassName -like 'MSFT|FW|FirewallRule|*'} | Select-Object InstanceID, Authentication, Encryption, OverrideBlockRules, LocalUser, RemoteUser, RemoteMachine
 
     # Parse all firewall rules (Using foreach to improve performance)
     ForEach ($firewallRule in $firewallRules) {
@@ -98,7 +98,8 @@ function Show {
                 Description         = $firewallRule.Description
                 Enabled             = $firewallRule.Enabled.toString()
                 Action              = $firewallRule.Action.toString()
-                OverrideBlockRules  = $firewallRule.OverrideBlockRules.toString()
+                # OverrideBlockRules is exposed by the security filter, not by the rule itself
+                OverrideBlockRules  = $secf.OverrideBlockRules.toString()
                 Direction           = $firewallRule.Direction.toString()
                 EdgeTraversalPolicy = $firewallRule.EdgeTraversalPolicy.toString()
                 Profile             = $firewallRule.Profile.toString()
@@ -147,12 +148,13 @@ function delete {
 
 function create {
     write-host "Creating $Name"
+
     $params = @{
         Name        = $Name;
         Enabled     = $Enabled;
         DisplayName = $DisplayName;
         Description = $Description;
-        Action      = $Action;     
+        Action      = $Action;
     }
 
     #
@@ -162,7 +164,8 @@ function create {
         $params.Add("Direction", $Direction)
     }
     if ($OverrideBlockRules) {
-        $params.Add("OverrideBlockRules", [bool]$OverrideBlockRules)
+        # Received as a string ("True"/"False"): convert explicitly, [bool]"False" would be $true
+        $params.Add("OverrideBlockRules", [System.Convert]::ToBoolean($OverrideBlockRules))
     }
     if ($EdgeTraversalPolicy) {
         $params.Add("EdgeTraversalPolicy", $EdgeTraversalPolicy)
@@ -248,6 +251,7 @@ function create {
 
 function update {
     write-host "Updating $Name"
+
     # rules containing square brackets need to be escaped or nothing will match
     $Name = $name.replace(']', '`]').replace('[', '`[')
 
@@ -265,7 +269,8 @@ function update {
         $params.Add("Direction", $Direction)
     }
     if ($OverrideBlockRules) {
-        $params.Add("OverrideBlockRules", [bool]$OverrideBlockRules)
+        # Received as a string ("True"/"False"): convert explicitly, [bool]"False" would be $true
+        $params.Add("OverrideBlockRules", [System.Convert]::ToBoolean($OverrideBlockRules))
     }
     if ($EdgeTraversalPolicy) {
         $params.Add("EdgeTraversalPolicy", $EdgeTraversalPolicy)
